@@ -282,16 +282,14 @@ const categoriesFiltrees = computed(() => {
 
 const choisirCategorie = (id: number) => {
 
-  const categorie = categories.find(
-    c => c.id === id
-  );
-
-  if (categorie) {
-    alert('Catégorie sélectionnée : ' + categorie.nom);
-  }
+  router.push({
+    name: 'ClientLocation',
+    params: {
+      idCategorie: id
+    }
+  });
 
 };
-
 const prendreTicket = () => {
 
   document
@@ -302,38 +300,23 @@ const prendreTicket = () => {
 
 };
 
-const notifications = () => {
 
-  alert('Vous avez 0 nouvelle notification.');
-
-};
 
 const monTicket = () => {
-
-  alert('Vous ne possédez aucun ticket actif.');
-
+  router.push('/client/ticket');
 };
 
 const historique = () => {
-
-  alert('Aucun historique pour le moment.');
-
+  router.push('/client/history');
 };
 
+const notifications = () => {
+  router.push('/client/notifications');
+};
+
+
 const profil = () => {
-
-  const utilisateur = utilisateurConnecte.value;
-
-  if (utilisateur) {
-
-    alert(
-      utilisateur.prenom + ' ' +
-      utilisateur.nom + '\n' +
-      utilisateur.email
-    );
-
-  }
-
+  router.push('/client/profile');
 };
 
 const deconnexion = () => {

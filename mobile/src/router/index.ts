@@ -7,17 +7,22 @@ import {
 import type { RouteRecordRaw } from 'vue-router';
 
 import HomePage from '../views/HomePage.vue';
+
 import LoginPage from '../views/auth/LoginPage.vue';
 import RegisterPage from '../views/auth/RegisterPage.vue';
 
-import ClientHomePage
-  from '../views/client/ClientHomePage.vue';
+import ClientHomePage from '../views/client/ClientHomePage.vue';
+import LocationPage from '../views/client/LocationPage.vue';
+import EstablishmentsPage from '../views/client/EstablishmentsPage.vue';
+import ServicesPage from '../views/client/ServicesPage.vue';
+import TakeTicketPage from '../views/client/TakeTicketPage.vue';
+import MyTicketPage from '../views/client/MyTicketPage.vue';
+import HistoryPage from '../views/client/HistoryPage.vue';
+import NotificationsPage from '../views/client/NotificationsPage.vue';
+import ProfilePage from '../views/client/ProfilePage.vue';
 
-import ManagerHomePage
-  from '../views/manager/ManagerHomePage.vue';
-
-import ResponsableHomePage
-  from '../views/responsable/ResponsableHomePage.vue';
+import ManagerHomePage from '../views/manager/ManagerHomePage.vue';
+import ResponsableHomePage from '../views/responsable/ResponsableHomePage.vue';
 
 import { authService } from '../services/auth.service';
 
@@ -46,6 +51,88 @@ const routes: Array<RouteRecordRaw> = [
   {
     path: '/client',
     component: ClientHomePage,
+    meta: {
+      requiresAuth: true,
+      role: 'CLIENT'
+    }
+  },
+
+  {
+    path: '/client/location/:idCategorie',
+    name: 'ClientLocation',
+    component: LocationPage,
+    meta: {
+      requiresAuth: true,
+      role: 'CLIENT'
+    }
+  },
+
+  {
+    path: '/client/establishments/:idCategorie/:idLieu',
+    name: 'ClientEstablishments',
+    component: EstablishmentsPage,
+    meta: {
+      requiresAuth: true,
+      role: 'CLIENT'
+    }
+  },
+
+  {
+    path: '/client/services/:idEtablissement',
+    name: 'ClientServices',
+    component: ServicesPage,
+    meta: {
+      requiresAuth: true,
+      role: 'CLIENT'
+    }
+  },
+
+  {
+    path: '/client/take-ticket/:idService',
+    name: 'ClientTakeTicket',
+    component: TakeTicketPage,
+    meta: {
+      requiresAuth: true,
+      role: 'CLIENT'
+    }
+  },
+
+  {
+    path: '/client/ticket',
+    name: 'ClientMyTicket',
+    component: MyTicketPage,
+    meta: {
+      requiresAuth: true,
+      role: 'CLIENT'
+    }
+  },
+
+  {
+    path: '/client/history',
+    name: 'ClientHistory',
+    component: HistoryPage,
+    meta: {
+      requiresAuth: true,
+      role: 'CLIENT'
+    }
+  },
+
+  {
+    path: '/client/notifications',
+    name: 'ClientNotifications',
+    component: NotificationsPage,
+    meta: {
+      requiresAuth: true,
+      role: 'CLIENT'
+    }
+  },
+
+  // NOUVELLE ROUTE : PROFIL CLIENT
+
+  {
+    path: '/client/profile',
+    name: 'ClientProfile',
+    component: ProfilePage,
     meta: {
       requiresAuth: true,
       role: 'CLIENT'
