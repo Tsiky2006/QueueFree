@@ -105,7 +105,7 @@ Trois rôles, deux espaces mobiles. Le manager administre son établissement et 
 ## 5. Membre 2 — Backend et base de données
 
 ### A. Initialisation
-- [ ] Installer Java 17, Maven et PostgreSQL.
+- [ ] Installer Java 21, Maven et PostgreSQL.
 - [ ] Créer le projet Spring Boot avec Web, Security, Validation, Data JPA, PostgreSQL et Flyway.
 - [ ] Créer la base queuefree et intégrer les scripts SQL existants sous forme de migrations.
 - [ ] Configurer les variables d’environnement et les identifiants de connexion hors Git.

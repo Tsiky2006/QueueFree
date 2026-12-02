@@ -1,0 +1,12 @@
+package com.example.backend.repository;
+
+import com.example.backend.model.Appareil;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+import java.util.Optional;
+
+public interface AppareilRepository extends JpaRepository<Appareil, Integer> {
+    Optional<Appareil> findByTokenPush(String tokenPush);
+    List<Appareil> findByUtilisateurIdUtilisateurAndActifTrue(Integer idUtilisateur);
+}
