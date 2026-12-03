@@ -3,29 +3,42 @@
   <ion-page>
 
     <ion-header class="ion-no-border">
+
       <ion-toolbar>
+
         <ion-buttons slot="start">
+
           <ion-back-button
             default-href="/client"
             text=""
           />
+
         </ion-buttons>
 
         <ion-title>Mon ticket</ion-title>
+
       </ion-toolbar>
+
     </ion-header>
 
     <ion-content>
+
       <div class="container">
+
+        <!-- TICKET ACTIF -->
 
         <template v-if="ticket">
 
-          <div class="success-header">
-            <ion-icon :icon="checkmarkCircleOutline" />
+          <div class="page-heading">
+
+            <ion-icon
+              :icon="checkmarkCircleOutline"
+            />
 
             <h1>Mon ticket actif</h1>
 
-            <p>Votre place dans la file est réservée.</p>
+            <p>Suivez votre passage dans la file.</p>
+
           </div>
 
           <div class="ticket-card">
@@ -37,7 +50,7 @@
             <h2>{{ ticket.numero }}</h2>
 
             <span class="status">
-              {{ ticket.statut }}
+              {{ statutLibelle }}
             </span>
 
             <div class="ticket-divider"></div>
@@ -46,67 +59,223 @@
 
             <p>{{ service?.nom }}</p>
 
-            <small>{{ etablissement?.adresse }}</small>
+            <small>
+              {{ etablissement?.adresse }}
+            </small>
 
           </div>
 
-          <div class="statistics">
+          <!-- TICKET ACTUELLEMENT APPELE -->
 
-            <div class="stat-box">
-              <ion-icon :icon="peopleOutline" />
-              <span>Votre position</span>
-              <strong>{{ ticket.position }}</strong>
+          <div class="section-card current-ticket">
+
+            <span>Ticket actuellement appelé</span>
+
+            <strong>
+
+              {{
+                ticketAppele?.numero
+                ?? 'Aucun appel'
+              }}
+
+            </strong>
+
+          </div>
+
+          <!-- CLIENT EN ATTENTE -->
+
+          <template v-if="ticket.statut === 'EN_ATTENTE'">
+
+            <div class="statistics">
+
+              <div class="stat-box">
+
+                <ion-icon :icon="peopleOutline" />
+
+                <span>Votre position</span>
+
+                <strong>{{ ticket.position }}</strong>
+
+              </div>
+
+              <div class="stat-box">
+
+                <ion-icon :icon="timeOutline" />
+
+                <span>Attente estimée</span>
+
+                <strong>
+
+                  {{ ticket.temps_attente_estime }} min
+
+                </strong>
+
+              </div>
+
             </div>
 
-            <div class="stat-box">
+            <div
+              v-if="departConseille === 0"
+              class="departure-alert"
+            >
+
+              <ion-icon
+                :icon="notificationsOutline"
+              />
+
+              <div>
+
+                <h3>Il est temps de partir !</h3>
+
+                <p>
+                  Votre passage approche.
+                  Rejoignez votre établissement.
+                </p>
+
+              </div>
+
+            </div>
+
+            <div v-else class="information">
+
               <ion-icon :icon="timeOutline" />
-              <span>Attente estimée</span>
-              <strong>
-                {{ ticket.temps_attente_estime }} min
-              </strong>
+
+              <p>
+
+                Départ conseillé dans environ
+                {{ departConseille }} minute(s).
+
+              </p>
+
             </div>
+
+          </template>
+
+          <!-- CLIENT APPELE -->
+
+          <template v-if="ticket.statut === 'APPELE'">
+
+            <div class="called-card">
+
+              <ion-icon
+                :icon="notificationsOutline"
+              />
+
+              <h2>
+        {{        
+             ticket.presence_confirmee
+             ? 'Présence confirmée'
+             : "C'est votre tour !"
+        }}
+        </h2>
+
+        <p>
+        {{
+            ticket.presence_confirmee
+            ? 'Veuillez patienter pour votre prise en charge.'
+            : 'Présentez-vous au guichet.'
+        }}
+        </p>
+
+            </div>
+
+        <div
+             v-if="!ticket.presence_confirmee"
+             class="countdown"
+        >
+              <ion-icon :icon="timeOutline" />
+
+              <p>Temps restant avant expiration</p>
+
+              <strong>{{ compteARebours }}</strong>
+
+              <div class="progress">
+
+                <div
+                  class="progress-value"
+                  :style="{
+                    width:
+                      (secondesRestantes / 300 * 100)
+                      + '%'
+                  }"
+                ></div>
+
+              </div>
+
+              <small>
+
+                Votre ticket expire automatiquement
+                après 5 minutes sans confirmation
+                de présence.
+
+              </small>
+
+            </div>
+
+          </template>
+
+          <!-- CLIENT EN COURS -->
+
+          <div
+            v-if="ticket.statut === 'EN_COURS'"
+            class="called-card"
+          >
+
+            <ion-icon
+              :icon="checkmarkCircleOutline"
+            />
+
+            <h2>Traitement en cours</h2>
+
+            <p>Vous êtes actuellement pris en charge.</p>
 
           </div>
 
-          <div class="details-card">
+          <!-- INFORMATIONS -->
+
+          <div class="section-card">
 
             <h2>Informations du ticket</h2>
 
             <div class="detail-row">
+
               <span>Personnes devant vous</span>
+
               <strong>
+
                 {{ Math.max(0, ticket.position - 1) }}
+
               </strong>
+
             </div>
 
             <div class="detail-row">
-              <span>Déplacement</span>
+
+              <span>Temps de déplacement</span>
+
               <strong>
                 {{ ticket.temps_deplacement }} min
               </strong>
+
             </div>
 
             <div class="detail-row">
-              <span>Départ conseillé</span>
-              <strong>
-                {{
-                  departConseille > 0
-                    ? departConseille + ' min'
-                    : 'Maintenant'
-                }}
-              </strong>
-            </div>
 
-            <div class="detail-row">
               <span>Report utilisé</span>
+
               <strong>
+
                 {{ ticket.passage_reporte ? 'Oui' : 'Non' }}
+
               </strong>
+
             </div>
 
           </div>
 
-          <div class="details-card">
+          <!-- GESTION DU TICKET -->
+
+          <div class="section-card">
 
             <h2>Gérer mon ticket</h2>
 
@@ -119,20 +288,19 @@
               "
               @click="confirmerReport"
             >
-              <ion-icon
-                slot="start"
-                :icon="timeOutline"
-              />
 
               Reporter mon passage
+
             </ion-button>
 
             <p class="note">
+
               {{
                 ticket.passage_reporte
                   ? 'Vous avez déjà utilisé votre report.'
-                  : 'Vous pouvez reporter votre passage une seule fois.'
+                  : 'Un seul report est autorisé.'
               }}
+
             </p>
 
             <ion-button
@@ -142,17 +310,81 @@
               :disabled="ticket.statut === 'EN_COURS'"
               @click="confirmerAnnulation"
             >
-              <ion-icon
-                slot="start"
-                :icon="closeCircleOutline"
-              />
 
               Annuler mon ticket
+
+            </ion-button>
+
+          </div>
+
+          <!-- SIMULATION POUR LES TESTS -->
+
+          <div
+            v-if="modeSimulation &&
+                  ticket.statut === 'EN_ATTENTE'"
+            class="simulation-card"
+          >
+
+            <h2>Mode démonstration</h2>
+
+            <p>
+
+              Simulez le traitement des clients
+              pour tester la progression de la file.
+
+            </p>
+
+            <ion-button
+              expand="block"
+              color="warning"
+              @click="simulerPassage"
+            >
+
+              Simuler le passage d'un client
+
             </ion-button>
 
           </div>
 
         </template>
+
+        <!-- TICKET EXPIRE -->
+
+        <template
+          v-else-if="dernierTicket?.statut === 'EXPIRE'"
+        >
+
+          <div class="expired-card">
+
+            <ion-icon
+              :icon="closeCircleOutline"
+            />
+
+            <h1>Ticket expiré</h1>
+
+            <h2>{{ dernierTicket.numero }}</h2>
+
+            <p>
+
+              Vous ne vous êtes pas présenté
+              dans le délai de 5 minutes.
+
+            </p>
+
+          </div>
+
+          <ion-button
+            expand="block"
+            @click="router.replace('/client')"
+          >
+
+            Prendre un nouveau ticket
+
+          </ion-button>
+
+        </template>
+
+        <!-- AUCUN TICKET -->
 
         <div v-else class="empty-state">
 
@@ -161,15 +393,16 @@
           <h1>Aucun ticket actif</h1>
 
           <p>
-            Vous pouvez rejoindre une nouvelle
-            file d'attente.
+            Rejoignez une nouvelle file d'attente.
           </p>
 
           <ion-button
             expand="block"
             @click="router.replace('/client')"
           >
+
             Prendre un ticket
+
           </ion-button>
 
         </div>
@@ -185,9 +418,21 @@
         <ion-button
           expand="block"
           fill="outline"
+          @click="router.push('/client/notifications')"
+        >
+
+          Voir mes notifications
+
+        </ion-button>
+
+        <ion-button
+          expand="block"
+          fill="outline"
           @click="router.push('/client/history')"
         >
+
           Voir mon historique
+
         </ion-button>
 
         <ion-button
@@ -195,18 +440,23 @@
           fill="clear"
           @click="router.replace('/client')"
         >
+
           Retour à l'accueil
+
         </ion-button>
 
       </div>
+
     </ion-content>
 
   </ion-page>
+
 </template>
 
 <script setup lang="ts">
 
-import { ref, computed } from 'vue';
+import { computed, ref } from 'vue';
+
 import { useRouter } from 'vue-router';
 
 import {
@@ -223,24 +473,40 @@ import {
 } from '@ionic/vue';
 
 import {
-  checkmarkCircleOutline,
   ticketOutline,
+  checkmarkCircleOutline,
   peopleOutline,
   timeOutline,
+  notificationsOutline,
   closeCircleOutline
 } from 'ionicons/icons';
 
-import { ticketService } from '../../services/ticket.service';
-import { services } from '../../mocks/services';
-import { etablissements } from '../../mocks/etablissements';
+import {
+  ticketService
+} from '../../services/ticket.service';
+
+import {
+  services
+} from '../../mocks/services';
+
+import {
+  etablissements
+} from '../../mocks/etablissements';
 
 const router = useRouter();
 
+// Mode simulation uniquement en développement.
+
+const modeSimulation = false;
 const message = ref('');
 const erreur = ref('');
 
 const ticket = computed(() =>
   ticketService.getTicketActif()
+);
+
+const dernierTicket = computed(() =>
+  ticketService.getDernierTicket()
 );
 
 const service = computed(() =>
@@ -255,11 +521,80 @@ const etablissement = computed(() =>
   )
 );
 
-const departConseille = computed(() =>
-  ticket.value
-    ? ticketService.calculerDepartConseille(ticket.value)
-    : 0
-);
+const ticketAppele = computed(() => {
+
+  if (!ticket.value) return undefined;
+
+  return ticketService.getTicketAppele(
+    ticket.value.id_service
+  );
+});
+
+const departConseille = computed(() => {
+
+  if (!ticket.value) return 0;
+
+  return ticketService.calculerDepartConseille(
+    ticket.value
+  );
+});
+
+const secondesRestantes = computed(() => {
+
+  if (!ticket.value) return 0;
+
+  return ticketService.getSecondesRestantes(
+    ticket.value
+  );
+});
+
+const compteARebours = computed(() => {
+
+  const minutes = Math.floor(
+    secondesRestantes.value / 60
+  );
+
+  const secondes =
+    secondesRestantes.value % 60;
+
+  return (
+    String(minutes).padStart(2, '0') +
+    ':' +
+    String(secondes).padStart(2, '0')
+  );
+});
+
+const statutLibelle = computed(() => {
+
+  const libelles = {
+
+    EN_ATTENTE: 'EN ATTENTE',
+    APPELE: 'APPELÉ',
+    EN_COURS: 'EN COURS',
+    TERMINE: 'TERMINÉ',
+    ANNULE: 'ANNULÉ',
+    EXPIRE: 'EXPIRÉ'
+
+  };
+
+  return ticket.value
+    ? libelles[ticket.value.statut]
+    : '';
+
+});
+
+// SIMULATION DU PASSAGE
+
+const simulerPassage = () => {
+
+  if (!modeSimulation || !ticket.value) return;
+
+  ticketService.simulerPassageClient(
+    ticket.value.id_service
+  );
+};
+
+// REPORT
 
 const confirmerReport = async () => {
 
@@ -268,26 +603,29 @@ const confirmerReport = async () => {
     header: 'Reporter votre passage ?',
 
     message:
-      'Vous serez placé à la fin de la file. Votre numéro restera identique.',
+      'Vous serez placé à la fin de la file.',
 
     buttons: [
+
       {
         text: 'Retour',
         role: 'cancel'
       },
+
       {
         text: 'Confirmer',
+
         handler: () => {
 
-          erreur.value = '';
           message.value = '';
+          erreur.value = '';
 
           try {
 
             ticketService.reporterTicket();
 
             message.value =
-              'Votre passage a été reporté avec succès.';
+              'Votre passage a été reporté.';
 
           } catch (e) {
 
@@ -295,7 +633,9 @@ const confirmerReport = async () => {
               e instanceof Error
                 ? e.message
                 : 'Une erreur est survenue.';
+
           }
+
         }
       }
     ]
@@ -304,6 +644,8 @@ const confirmerReport = async () => {
   await alerte.present();
 };
 
+// ANNULATION
+
 const confirmerAnnulation = async () => {
 
   const alerte = await alertController.create({
@@ -311,19 +653,22 @@ const confirmerAnnulation = async () => {
     header: 'Annuler votre ticket ?',
 
     message:
-      "Vous perdrez votre place dans la file d'attente.",
+      'Vous perdrez votre place dans la file.',
 
     buttons: [
+
       {
         text: 'Retour',
         role: 'cancel'
       },
+
       {
         text: 'Confirmer',
+
         handler: () => {
 
-          erreur.value = '';
           message.value = '';
+          erreur.value = '';
 
           try {
 
@@ -338,7 +683,9 @@ const confirmerAnnulation = async () => {
               e instanceof Error
                 ? e.message
                 : 'Une erreur est survenue.';
+
           }
+
         }
       }
     ]
@@ -371,22 +718,22 @@ ion-back-button {
   color: #0f172a;
 }
 
-.success-header {
+.page-heading {
   text-align: center;
   margin-bottom: 24px;
 }
 
-.success-header ion-icon {
-  font-size: 65px;
+.page-heading ion-icon {
   color: #059669;
+  font-size: 62px;
 }
 
-.success-header h1 {
+h1 {
   font-size: 26px;
   font-weight: 700;
 }
 
-.success-header p {
+.page-heading p {
   color: #64748b;
   font-size: 14px;
 }
@@ -401,7 +748,7 @@ ion-back-button {
   border-radius: 22px;
   padding: 28px 20px;
   text-align: center;
-  margin-bottom: 22px;
+  margin-bottom: 20px;
 }
 
 .ticket-card > ion-icon {
@@ -427,10 +774,10 @@ ion-back-button {
 
 .status {
   display: inline-block;
-  background: white;
-  color: #1d4ed8;
-  border-radius: 20px;
   padding: 8px 18px;
+  border-radius: 20px;
+  color: #1d4ed8;
+  background: white;
   font-size: 12px;
   font-weight: 700;
 }
@@ -438,6 +785,37 @@ ion-back-button {
 .ticket-divider {
   border-top: 2px dashed #93c5fd;
   margin: 24px 0;
+}
+
+.section-card {
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 20px;
+  margin-bottom: 20px;
+}
+
+.section-card h2,
+.simulation-card h2 {
+  font-size: 17px;
+  font-weight: 700;
+  margin-top: 0;
+}
+
+.current-ticket {
+  text-align: center;
+}
+
+.current-ticket span {
+  display: block;
+  color: #64748b;
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+
+.current-ticket strong {
+  color: #2563eb;
+  font-size: 24px;
 }
 
 .statistics {
@@ -451,46 +829,128 @@ ion-back-button {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   background: white;
-  border: 1px solid #e2e8f0;
   padding: 20px 8px;
+  border: 1px solid #e2e8f0;
   border-radius: 16px;
 }
 
 .stat-box ion-icon {
   color: #2563eb;
-  font-size: 26px;
+  font-size: 27px;
 }
 
 .stat-box span {
-  font-size: 12px;
   color: #64748b;
+  font-size: 12px;
 }
 
 .stat-box strong {
-  font-size: 26px;
   color: #2563eb;
+  font-size: 27px;
 }
 
-.details-card {
-  background: white;
-  border: 1px solid #e2e8f0;
-  border-radius: 18px;
-  padding: 20px;
+.departure-alert,
+.information {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 18px;
+  border-radius: 14px;
   margin-bottom: 20px;
 }
 
-.details-card h2 {
-  font-size: 17px;
+.departure-alert {
+  background: #fff7ed;
+  color: #c2410c;
+}
+
+.information {
+  background: #eff6ff;
+  color: #1e40af;
+}
+
+.departure-alert ion-icon,
+.information ion-icon {
+  font-size: 28px;
+  flex-shrink: 0;
+}
+
+.departure-alert h3 {
+  font-size: 16px;
+  margin: 0 0 8px;
+}
+
+.departure-alert p,
+.information p {
+  font-size: 14px;
+  margin: 0;
+  line-height: 1.6;
+}
+
+.called-card {
+  background: #ecfdf5;
+  color: #047857;
+  border-radius: 16px;
+  text-align: center;
+  padding: 25px;
+  margin-bottom: 20px;
+}
+
+.called-card ion-icon {
+  font-size: 45px;
+}
+
+.called-card h2 {
+  font-size: 24px;
   font-weight: 700;
-  margin-top: 0;
+}
+
+.countdown {
+  background: white;
+  border: 1px solid #fecaca;
+  border-radius: 16px;
+  padding: 24px;
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+.countdown ion-icon {
+  font-size: 30px;
+  color: #dc2626;
+}
+
+.countdown strong {
+  display: block;
+  font-size: 48px;
+  font-weight: 800;
+  color: #dc2626;
+  font-variant-numeric: tabular-nums;
+}
+
+.countdown small {
+  color: #64748b;
+  line-height: 1.6;
+}
+
+.progress {
+  height: 8px;
+  border-radius: 8px;
+  background: #fee2e2;
+  overflow: hidden;
+  margin: 20px 0;
+}
+
+.progress-value {
+  height: 100%;
+  background: #dc2626;
+  transition: width 1s linear;
 }
 
 .detail-row {
   display: flex;
   justify-content: space-between;
-  align-items: center;
   gap: 10px;
   padding: 15px 0;
   border-bottom: 1px solid #e2e8f0;
@@ -505,31 +965,42 @@ ion-back-button {
   color: #64748b;
 }
 
-ion-button {
-  --border-radius: 12px;
-  min-height: 48px;
-  text-transform: none;
-  font-weight: 600;
-}
-
 .note {
   font-size: 12px;
   color: #64748b;
   text-align: center;
 }
 
-.message {
-  padding: 15px;
-  border-radius: 12px;
-  background: #ecfdf5;
-  color: #047857;
+.simulation-card {
+  background: #fffbeb;
+  border: 1px dashed #f59e0b;
+  color: #92400e;
+  padding: 20px;
+  border-radius: 16px;
+  margin-bottom: 20px;
 }
 
-.error {
-  padding: 15px;
-  border-radius: 12px;
+.simulation-card p {
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.expired-card {
   background: #fef2f2;
   color: #dc2626;
+  border-radius: 18px;
+  padding: 30px 20px;
+  text-align: center;
+  margin-bottom: 22px;
+}
+
+.expired-card ion-icon {
+  font-size: 65px;
+}
+
+.expired-card h2 {
+  font-size: 28px;
+  font-weight: 700;
 }
 
 .empty-state {
@@ -538,13 +1009,33 @@ ion-button {
 }
 
 .empty-state ion-icon {
-  font-size: 75px;
+  font-size: 70px;
   color: #94a3b8;
 }
 
 .empty-state p {
   color: #64748b;
-  font-size: 14px;
+}
+
+ion-button {
+  --border-radius: 12px;
+  min-height: 48px;
+  text-transform: none;
+  font-weight: 600;
+}
+
+.message {
+  background: #ecfdf5;
+  color: #047857;
+  padding: 15px;
+  border-radius: 12px;
+}
+
+.error {
+  background: #fef2f2;
+  color: #dc2626;
+  padding: 15px;
+  border-radius: 12px;
 }
 
 </style>

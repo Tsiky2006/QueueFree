@@ -1,5 +1,5 @@
 
-import { ref } from 'vue';
+import { ref, reactive } from 'vue';
 
 import type {
   Ticket,
@@ -17,11 +17,17 @@ export const ticketsListe = ref<Ticket[]>([
   ...tickets
 ]);
 
+const servicesReactifs = reactive(services);
+
+export const heureActuelle = ref(Date.now());
+
 const statutsActifs: StatutTicket[] = [
   'EN_ATTENTE',
   'APPELE',
   'EN_COURS'
 ];
+
+let intervalle: ReturnType<typeof setInterval> | null = null;
 
 export const ticketService = {
 
@@ -44,11 +50,11 @@ export const ticketService = {
     return this.getTicketActif() !== undefined;
   },
 
-  // FILE D'ATTENTE
+  // NOMBRE DE PERSONNES EN ATTENTE
 
   getNombreEnAttente(idService: number): number {
 
-    const service = services.find(
+    const service = servicesReactifs.find(
       s => s.id === idService
     );
 
@@ -63,18 +69,14 @@ export const ticketService = {
     return service.nombre_en_attente + nouveauxTickets;
   },
 
-  // POSITION
-
   calculerPosition(idService: number): number {
 
     return this.getNombreEnAttente(idService) + 1;
   },
 
-  // TEMPS D'ATTENTE
-
   calculerAttente(idService: number): number {
 
-    const service = services.find(
+    const service = servicesReactifs.find(
       s => s.id === idService
     );
 
@@ -87,7 +89,7 @@ export const ticketService = {
     );
   },
 
-  // NUMERO DU TICKET
+  // GENERATION DU NUMERO
 
   genererNumero(
     idService: number,
@@ -102,7 +104,7 @@ export const ticketService = {
     );
   },
 
-  // CREATION DU TICKET
+  // PRENDRE UN TICKET
 
   prendreTicket(
     idService: number,
@@ -127,7 +129,7 @@ export const ticketService = {
       );
     }
 
-    const service = services.find(
+    const service = servicesReactifs.find(
       s => s.id === idService
     );
 
@@ -143,9 +145,7 @@ export const ticketService = {
       !etablissement?.est_ouvert ||
       !service.file_ouverte
     ) {
-      throw new Error(
-        "La file d'attente est fermée."
-      );
+      throw new Error('La file est fermée.');
     }
 
     if (
@@ -167,10 +167,7 @@ export const ticketService = {
 
       id,
 
-      numero: this.genererNumero(
-        service.id,
-        id
-      ),
+      numero: this.genererNumero(idService, id),
 
       id_utilisateur: utilisateur.id,
 
@@ -189,7 +186,9 @@ export const ticketService = {
 
       date_creation: new Date().toISOString(),
 
-      passage_reporte: false
+      passage_reporte: false,
+
+      notification_depart_envoyee: false
 
     };
 
@@ -201,6 +200,8 @@ export const ticketService = {
       `Votre ticket ${nouveauTicket.numero} a été créé.`
     );
 
+    this.verifierNotificationsDepart();
+
     return nouveauTicket;
   },
 
@@ -208,7 +209,7 @@ export const ticketService = {
 
   recalculerPositions(idService: number): void {
 
-    const service = services.find(
+    const service = servicesReactifs.find(
       s => s.id === idService
     );
 
@@ -231,9 +232,11 @@ export const ticketService = {
         service.temps_restant_service;
 
     });
+
+    this.verifierNotificationsDepart();
   },
 
-  // ANNULATION DU TICKET
+  // ANNULATION
 
   annulerTicket(): void {
 
@@ -255,6 +258,24 @@ export const ticketService = {
     ticket.statut = 'ANNULE';
     ticket.position = 0;
     ticket.temps_attente_estime = 0;
+
+    const service = servicesReactifs.find(
+      s => s.id === ticket.id_service
+    );
+
+    const autreTicketEnCours = ticketsListe.value.some(
+      t =>
+        t.id_service === ticket.id_service &&
+        ['APPELE', 'EN_COURS'].includes(t.statut)
+    );
+
+    if (service && !autreTicketEnCours) {
+      // Le temps restant des clients fictifs est conservé.
+      service.temps_restant_service = Math.max(
+        0,
+        service.temps_restant_service
+      );
+    }
 
     this.recalculerPositions(ticket.id_service);
 
@@ -293,20 +314,21 @@ export const ticketService = {
 
     ticket.passage_reporte = true;
 
-    // Déplacer le ticket à la fin de la file
+    ticket.notification_depart_envoyee = false;
+
     ticketsListe.value.splice(index, 1);
     ticketsListe.value.push(ticket);
-
-    this.recalculerPositions(ticket.id_service);
 
     notificationService.ajouter(
       ticket.id_utilisateur,
       'Passage reporté',
       `Votre ticket ${ticket.numero} est placé à la fin de la file.`
     );
+
+    this.recalculerPositions(ticket.id_service);
   },
 
-  // DEPART CONSEILLE
+  // CALCUL DU DEPART CONSEILLE
 
   calculerDepartConseille(ticket: Ticket): number {
 
@@ -316,6 +338,254 @@ export const ticketService = {
       ticket.temps_deplacement -
       5
     );
+  },
+
+  // NOTIFICATION AUTOMATIQUE DE DEPART
+
+  verifierNotificationsDepart(): void {
+
+    ticketsListe.value.forEach(ticket => {
+
+      if (
+        ticket.statut !== 'EN_ATTENTE' ||
+        ticket.notification_depart_envoyee
+      ) {
+        return;
+      }
+
+      if (
+        ticket.temps_attente_estime <=
+        ticket.temps_deplacement + 5
+      ) {
+
+        ticket.notification_depart_envoyee = true;
+
+        notificationService.ajouter(
+          ticket.id_utilisateur,
+          'Il est temps de partir !',
+          `Votre passage approche. Rejoignez votre établissement. Ticket ${ticket.numero}.`
+        );
+
+      }
+
+    });
+  },
+
+  // APPELER LE PROCHAIN CLIENT
+  // Fonction interne de simulation, à sécuriser
+  // côté backend lors de l'intégration.
+
+  appelerProchainClient(idService: number): void {
+
+    const service = servicesReactifs.find(
+      s => s.id === idService
+    );
+
+    const etablissement = etablissements.find(
+      e => e.id === service?.id_etablissement
+    );
+
+    if (
+      !service ||
+      !service.file_ouverte ||
+      !etablissement?.est_ouvert
+    ) {
+      return;
+    }
+
+    const ticketOccupe = ticketsListe.value.some(
+      t =>
+        t.id_service === idService &&
+        ['APPELE', 'EN_COURS'].includes(t.statut)
+    );
+
+    if (
+      ticketOccupe ||
+      service.nombre_en_attente > 0 ||
+      service.temps_restant_service > 0
+    ) {
+      return;
+    }
+
+    const ticket = ticketsListe.value.find(
+      t =>
+        t.id_service === idService &&
+        t.statut === 'EN_ATTENTE'
+    );
+
+    if (!ticket) return;
+
+    const maintenant = Date.now();
+
+    ticket.statut = 'APPELE';
+    ticket.position = 0;
+    ticket.temps_attente_estime = 0;
+
+    ticket.date_appel =
+      new Date(maintenant).toISOString();
+
+    ticket.date_expiration =
+      new Date(
+        maintenant + 5 * 60 * 1000
+      ).toISOString();
+
+    heureActuelle.value = maintenant;
+
+    notificationService.ajouter(
+      ticket.id_utilisateur,
+      "C'est votre tour !",
+      `Votre ticket ${ticket.numero} est appelé. Vous avez 5 minutes pour vous présenter.`
+    );
+
+    this.recalculerPositions(idService);
+  },
+
+  // TICKET ACTUELLEMENT APPELE
+
+  getTicketAppele(idService: number): Ticket | undefined {
+
+    return ticketsListe.value.find(
+      t =>
+        t.id_service === idService &&
+        t.statut === 'APPELE'
+    );
+  },
+
+  // SIMULER LE PASSAGE D'UN CLIENT
+
+  simulerPassageClient(idService: number): void {
+
+    const service = servicesReactifs.find(
+      s => s.id === idService
+    );
+
+    if (!service?.file_ouverte) return;
+
+    const utilisateur = authService.getUtilisateur();
+
+    const ticketActif = this.getTicketActif();
+
+    // Cette fonction est destinée à la démonstration
+    // frontend depuis le compte Client.
+
+    if (
+      utilisateur?.role !== 'CLIENT' ||
+      ticketActif?.id_service !== idService ||
+      ticketActif.statut !== 'EN_ATTENTE'
+    ) {
+      return;
+    }
+
+    const ticketOccupe = ticketsListe.value.some(
+      t =>
+        t.id_service === idService &&
+        ['APPELE', 'EN_COURS'].includes(t.statut)
+    );
+
+    if (ticketOccupe) return;
+
+    if (service.temps_restant_service > 0) {
+
+      service.temps_restant_service = 0;
+
+    } else if (service.nombre_en_attente > 0) {
+
+      service.nombre_en_attente--;
+
+    }
+
+    this.recalculerPositions(idService);
+
+    if (
+      service.nombre_en_attente === 0 &&
+      service.temps_restant_service === 0
+    ) {
+
+      this.appelerProchainClient(idService);
+
+    }
+  },
+
+  // COMPTE A REBOURS
+
+  getSecondesRestantes(ticket: Ticket): number {
+
+    if (!ticket.date_expiration) return 0;
+
+    return Math.max(
+      0,
+      Math.ceil(
+        (
+          new Date(ticket.date_expiration).getTime() -
+          heureActuelle.value
+        ) / 1000
+      )
+    );
+  },
+
+  // EXPIRATION AUTOMATIQUE
+
+  verifierExpirations(): void {
+
+    heureActuelle.value = Date.now();
+
+    ticketsListe.value.forEach(ticket => {
+
+      if (
+        ticket.statut === 'APPELE' &&
+        ticket.date_expiration &&
+        this.getSecondesRestantes(ticket) === 0
+      ) {
+
+        ticket.statut = 'EXPIRE';
+
+        ticket.position = 0;
+
+        ticket.temps_attente_estime = 0;
+
+        notificationService.ajouter(
+          ticket.id_utilisateur,
+          'Ticket expiré',
+          `Votre ticket ${ticket.numero} a expiré après 5 minutes d'absence.`
+        );
+
+        this.recalculerPositions(
+          ticket.id_service
+        );
+
+      }
+
+    });
+  },
+
+  // DEMARRER LA SURVEILLANCE
+
+  demarrerSurveillance(): void {
+
+    if (intervalle !== null) return;
+
+    this.verifierExpirations();
+
+    this.verifierNotificationsDepart();
+
+    intervalle = setInterval(() => {
+
+      this.verifierExpirations();
+
+      this.verifierNotificationsDepart();
+
+    }, 1000);
+  },
+
+  arreterSurveillance(): void {
+
+    if (intervalle !== null) {
+
+      clearInterval(intervalle);
+
+      intervalle = null;
+
+    }
   },
 
   // HISTORIQUE
@@ -333,8 +603,15 @@ export const ticketService = {
       .sort(
         (a, b) =>
           new Date(b.date_creation).getTime() -
-          new Date(a.date_creation).getTime()
+          new Date(a.date_creation).getTime() ||
+          b.id - a.id
       );
+  },
+
+  getDernierTicket(): Ticket | undefined {
+
+    return this.getHistorique()[0];
+
   }
 
 };

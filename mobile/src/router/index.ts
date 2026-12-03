@@ -8,8 +8,12 @@ import type { RouteRecordRaw } from 'vue-router';
 
 import HomePage from '../views/HomePage.vue';
 
+// AUTHENTIFICATION
+
 import LoginPage from '../views/auth/LoginPage.vue';
 import RegisterPage from '../views/auth/RegisterPage.vue';
+
+// CLIENT
 
 import ClientHomePage from '../views/client/ClientHomePage.vue';
 import LocationPage from '../views/client/LocationPage.vue';
@@ -21,7 +25,17 @@ import HistoryPage from '../views/client/HistoryPage.vue';
 import NotificationsPage from '../views/client/NotificationsPage.vue';
 import ProfilePage from '../views/client/ProfilePage.vue';
 
+// MANAGER
+
 import ManagerHomePage from '../views/manager/ManagerHomePage.vue';
+import ManagerServicesPage from '../views/manager/ManagerServicesPage.vue';
+import ManagerResponsablesPage from '../views/manager/ManagerResponsablesPage.vue';
+import ManagerAffectationsPage from '../views/manager/ManagerAffectationsPage.vue';
+import ManagerQueuesPage from '../views/manager/ManagerQueuesPage.vue';
+import ManagerStatisticsPage from '../views/manager/ManagerStatisticsPage.vue';
+
+// RESPONSABLE
+
 import ResponsableHomePage from '../views/responsable/ResponsableHomePage.vue';
 
 import { authService } from '../services/auth.service';
@@ -47,6 +61,8 @@ const routes: Array<RouteRecordRaw> = [
     path: '/register',
     component: RegisterPage
   },
+
+  // CLIENT
 
   {
     path: '/client',
@@ -127,8 +143,6 @@ const routes: Array<RouteRecordRaw> = [
     }
   },
 
-  // NOUVELLE ROUTE : PROFIL CLIENT
-
   {
     path: '/client/profile',
     name: 'ClientProfile',
@@ -139,14 +153,69 @@ const routes: Array<RouteRecordRaw> = [
     }
   },
 
+  // MANAGER
+
   {
     path: '/manager',
+    name: 'ManagerHome',
     component: ManagerHomePage,
     meta: {
       requiresAuth: true,
       role: 'MANAGER'
     }
   },
+
+  {
+    path: '/manager/services',
+    name: 'ManagerServices',
+    component: ManagerServicesPage,
+    meta: {
+      requiresAuth: true,
+      role: 'MANAGER'
+    }
+  },
+
+  {
+    path: '/manager/responsables',
+    name: 'ManagerResponsables',
+    component: ManagerResponsablesPage,
+    meta: {
+      requiresAuth: true,
+      role: 'MANAGER'
+    }
+  },
+
+  {
+    path: '/manager/affectations',
+    name: 'ManagerAffectations',
+    component: ManagerAffectationsPage,
+    meta: {
+      requiresAuth: true,
+      role: 'MANAGER'
+    }
+  },
+
+  {
+    path: '/manager/queues',
+    name: 'ManagerQueues',
+    component: ManagerQueuesPage,
+    meta: {
+      requiresAuth: true,
+      role: 'MANAGER'
+    }
+  },
+
+  {
+    path: '/manager/statistics',
+    name: 'ManagerStatistics',
+    component: ManagerStatisticsPage,
+    meta: {
+      requiresAuth: true,
+      role: 'MANAGER'
+    }
+  },
+
+  // RESPONSABLE
 
   {
     path: '/responsable',
@@ -172,11 +241,12 @@ const router = createRouter({
 
 });
 
-router.beforeEach((to) => {
+router.beforeEach(to => {
 
   const utilisateur = authService.getUtilisateur();
 
   if (to.meta.requiresAuth && !utilisateur) {
+
     return '/login';
   }
 
@@ -185,6 +255,7 @@ router.beforeEach((to) => {
     to.meta.role &&
     utilisateur.role !== to.meta.role
   ) {
+
     return '/' + utilisateur.role.toLowerCase();
   }
 
@@ -192,6 +263,7 @@ router.beforeEach((to) => {
     utilisateur &&
     ['/login', '/register', '/home'].includes(to.path)
   ) {
+
     return '/' + utilisateur.role.toLowerCase();
   }
 
