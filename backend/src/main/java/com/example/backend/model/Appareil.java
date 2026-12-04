@@ -1,35 +1,23 @@
 package com.example.backend.model;
 
-import jakarta.persistence.*;
-
 import java.time.OffsetDateTime;
 
-@Entity
-@Table(name = "appareil", uniqueConstraints = @UniqueConstraint(
-    name = "uq_appareil_token", columnNames = "token_push"))
+
 public class Appareil {
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "id_appareil")
+
     private Integer idAppareil;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "id_utilisateur", nullable = false)
+
     private Utilisateur utilisateur;
 
-    @Column(name = "token_push", nullable = false, length = 255)
     private String tokenPush;
 
-    @Column(name = "plateforme", length = 20)
     private String plateforme;
 
-    @Column(name = "actif", nullable = false)
     private Boolean actif = true;
 
-    @Column(name = "date_creation", nullable = false)
     private OffsetDateTime dateCreation;
 
-    @Column(name = "derniere_utilisation", nullable = false)
     private OffsetDateTime derniereUtilisation;
 
     public Appareil() {}

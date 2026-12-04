@@ -1,28 +1,17 @@
 package com.example.backend.model;
 
-import jakarta.persistence.*;
-
 import java.time.OffsetDateTime;
 
-@Entity
-@Table(name = "affectation", uniqueConstraints = @UniqueConstraint(
-    name = "uq_affectation", columnNames = {"id_responsable", "id_service"}))
 public class Affectation {
-    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "id_affectation")
     private Integer idAffectation;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "id_responsable", nullable = false)
     private Utilisateur responsable;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "id_service", nullable = false)
     private Service service;
 
-    @Column(name = "date_affectation", nullable = false)
+
     private OffsetDateTime dateAffectation;
-    @Column(name = "statut", nullable = false)
+
     private Boolean statut = true;
 
     public Affectation() {}

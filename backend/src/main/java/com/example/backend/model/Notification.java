@@ -1,33 +1,16 @@
 package com.example.backend.model;
 
-import jakarta.persistence.*;
-
 import java.time.OffsetDateTime;
 
-@Entity
-@Table(name = "notification")
+
 public class Notification {
-    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "id_notification")
     private Integer idNotification;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "id_utilisateur", nullable = false)
     private Utilisateur utilisateur;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "id_ticket", nullable = false)
     private Ticket ticket;
-
-    @Column(name = "titre", nullable = false, length = 150)
     private String titre;
-    @Column(name = "message", nullable = false, columnDefinition = "TEXT")
     private String message;
-    @Column(name = "type", nullable = false, length = 40)
     private String type;
-    @Column(name = "date_creation", nullable = false)
     private OffsetDateTime dateCreation;
-    @Column(name = "est_lue", nullable = false)
     private Boolean estLue = false;
 
     public Notification() {}

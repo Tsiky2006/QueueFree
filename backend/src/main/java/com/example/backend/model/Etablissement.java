@@ -1,40 +1,22 @@
 package com.example.backend.model;
 
-import jakarta.persistence.*;
-
 import java.time.LocalTime;
 
-@Entity
-@Table(name = "etablissement")
+
 public class Etablissement {
-    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "id_etablissement")
+
     private Integer idEtablissement;
 
-    @Column(name = "nom", nullable = false, length = 150)
     private String nom;
-    @Column(name = "description", columnDefinition = "TEXT")
     private String description;
-    @Column(name = "adresse", nullable = false, length = 255)
     private String adresse;
-    @Column(name = "telephone", length = 20)
     private String telephone;
-    @Column(name = "logo", length = 255)
     private String logo;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "id_categorie", nullable = false)
     private Categorie categorie;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "id_lieu", nullable = false)
     private Lieu lieu;
 
-    @Column(name = "heure_ouverture", nullable = false)
     private LocalTime heureOuverture;
-    @Column(name = "heure_fermeture", nullable = false)
     private LocalTime heureFermeture;
-    @Column(name = "statut", nullable = false)
     private Boolean statut = true;
 
     public Etablissement() {}

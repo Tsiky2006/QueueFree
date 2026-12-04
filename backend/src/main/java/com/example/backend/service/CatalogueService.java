@@ -9,7 +9,6 @@ import com.example.backend.model.Lieu;
 import com.example.backend.model.Service;
 
 import com.example.backend.repository.CategorieRepository;
-import com.example.backend.repository.FirestoreCategorieRepository;
 import com.example.backend.repository.EtablissementRepository;
 import com.example.backend.repository.FileAttenteRepository;
 import com.example.backend.repository.LieuRepository;
@@ -18,16 +17,12 @@ import com.example.backend.repository.TicketRepository;
 
 import com.example.backend.web.ApiException;
 
-import jakarta.persistence.criteria.Predicate;
-
-import org.springframework.data.domain.Sort;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
@@ -35,7 +30,6 @@ import java.util.Optional;
 public class CatalogueService {
 
     private final CategorieRepository categorieRepository;
-    private final FirestoreCategorieRepository firestoreCategorieRepository;
     private final LieuRepository lieuRepository;
     private final EtablissementRepository etablissementRepository;
     private final ServiceRepository serviceRepository;
@@ -46,7 +40,6 @@ public class CatalogueService {
 
     public CatalogueService(
             CategorieRepository categorieRepository,
-            FirestoreCategorieRepository firestoreCategorieRepository,
             LieuRepository lieuRepository,
             EtablissementRepository etablissementRepository,
             ServiceRepository serviceRepository,
@@ -56,7 +49,6 @@ public class CatalogueService {
             Clock clock) {
 
         this.categorieRepository = categorieRepository;
-        this.firestoreCategorieRepository = firestoreCategorieRepository;
         this.lieuRepository = lieuRepository;
         this.etablissementRepository = etablissementRepository;
         this.serviceRepository = serviceRepository;
@@ -72,8 +64,10 @@ public class CatalogueService {
 
     public List<CatalogueDtos.CategorieDto> categories() {
 
-        return firestoreCategorieRepository.findAll()
+        return categorieRepository.findAll()
                 .stream()
+                .sorted(Comparator.comparing(Categorie::getNom,
+                        Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)))
                 .map(this::toDto)
                 .toList();
     }
@@ -96,16 +90,19 @@ public class CatalogueService {
 
         } else {
 
-            lieux = lieuRepository.findAll(
-                    Sort.by("ville")
-                            .and(Sort.by("quartier")));
+            lieux = lieuRepository.findAll().stream()
+                    .sorted(Comparator.comparing(Lieu::getVille,
+                                    Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER))
+                            .thenComparing(Lieu::getQuartier,
+                                    Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)))
+                    .toList();
         }
 
         return lieux.stream()
                 .filter(l -> quartier == null
                         || quartier.isBlank()
-                        || l.getQuartier()
-                            .equalsIgnoreCase(quartier.trim()))
+                        || (l.getQuartier() != null
+                            && l.getQuartier().equalsIgnoreCase(quartier.trim())))
                 .map(this::toDto)
                 .toList();
     }
@@ -146,95 +143,28 @@ public class CatalogueService {
             String recherche,
             Boolean statut) {
 
-        Specification<Etablissement> specification =
-                (root, query, cb) -> {
-
-            List<Predicate> predicates = new ArrayList<>();
-
-            if (categorieId != null) {
-
-                predicates.add(
-                    cb.equal(
-                        root.get("categorie")
-                            .get("idCategorie"),
-                        categorieId
-                    )
-                );
-            }
-
-            if (categorie != null && !categorie.isBlank()) {
-
-                predicates.add(
-                    cb.equal(
-                        cb.lower(
-                            root.get("categorie").get("nom")
-                        ),
-                        categorie.trim().toLowerCase()
-                    )
-                );
-            }
-
-            if (ville != null && !ville.isBlank()) {
-
-                predicates.add(
-                    cb.equal(
-                        cb.lower(
-                            root.get("lieu").get("ville")
-                        ),
-                        ville.trim().toLowerCase()
-                    )
-                );
-            }
-
-            if (quartier != null && !quartier.isBlank()) {
-
-                predicates.add(
-                    cb.equal(
-                        cb.lower(
-                            root.get("lieu").get("quartier")
-                        ),
-                        quartier.trim().toLowerCase()
-                    )
-                );
-            }
-
-            if (recherche != null && !recherche.isBlank()) {
-
-                String pattern =
-                        "%" + recherche.trim().toLowerCase() + "%";
-
-                predicates.add(
-                    cb.or(
-                        cb.like(
-                            cb.lower(root.get("nom")),
-                            pattern
-                        ),
-                        cb.like(
-                            cb.lower(root.get("adresse")),
-                            pattern
-                        ),
-                        cb.like(
-                            cb.lower(root.get("description")),
-                            pattern
-                        )
-                    )
-                );
-            }
-
-            if (statut != null) {
-
-                predicates.add(
-                    cb.equal(root.get("statut"), statut)
-                );
-            }
-
-            return cb.and(
-                    predicates.toArray(new Predicate[0]));
-        };
-
-        return etablissementRepository
-                .findAll(specification, Sort.by("nom"))
-                .stream()
+        String rechercheMinuscule = recherche == null ? "" : recherche.trim().toLowerCase();
+        return etablissementRepository.findAll().stream()
+                .filter(etablissement -> categorieId == null
+                        || (etablissement.getCategorie() != null
+                        && categorieId.equals(etablissement.getCategorie().getIdCategorie())))
+                .filter(etablissement -> categorie == null || categorie.isBlank()
+                        || (etablissement.getCategorie() != null
+                        && etablissement.getCategorie().getNom() != null
+                        && etablissement.getCategorie().getNom().equalsIgnoreCase(categorie.trim())))
+                .filter(etablissement -> ville == null || ville.isBlank()
+                        || (etablissement.getLieu() != null && etablissement.getLieu().getVille() != null
+                        && etablissement.getLieu().getVille().equalsIgnoreCase(ville.trim())))
+                .filter(etablissement -> quartier == null || quartier.isBlank()
+                        || (etablissement.getLieu() != null && etablissement.getLieu().getQuartier() != null
+                        && etablissement.getLieu().getQuartier().equalsIgnoreCase(quartier.trim())))
+                .filter(etablissement -> rechercheMinuscule.isEmpty()
+                        || containsIgnoreCase(etablissement.getNom(), rechercheMinuscule)
+                        || containsIgnoreCase(etablissement.getAdresse(), rechercheMinuscule)
+                        || containsIgnoreCase(etablissement.getDescription(), rechercheMinuscule))
+                .filter(etablissement -> statut == null || statut.equals(etablissement.getStatut()))
+                .sorted(Comparator.comparing(Etablissement::getNom,
+                        Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)))
                 .map(e -> toDto(e, false))
                 .toList();
     }
@@ -473,5 +403,9 @@ public class CatalogueService {
 
                 enAttente
         );
+    }
+
+    private static boolean containsIgnoreCase(String value, String query) {
+        return value != null && value.toLowerCase().contains(query);
     }
 }

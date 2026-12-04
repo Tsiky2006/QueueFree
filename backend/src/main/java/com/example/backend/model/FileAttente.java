@@ -1,35 +1,21 @@
 package com.example.backend.model;
 
-import jakarta.persistence.*;
-
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 
-@Entity
-@Table(name = "file_attente", uniqueConstraints = @UniqueConstraint(
-    name = "uq_file_journaliere", columnNames = {"id_service", "date_file"}))
+
 public class FileAttente {
-    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "id_file")
+
     private Integer idFile;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "id_service", nullable = false)
     private Service service;
 
-    @Column(name = "date_file", nullable = false)
     private LocalDate dateFile;
-    @Column(name = "heure_ouverture")
     private OffsetDateTime heureOuverture;
-    @Column(name = "heure_fermeture")
     private OffsetDateTime heureFermeture;
-    @Column(name = "dernier_numero", nullable = false)
     private Integer dernierNumero = 0;
-    @Column(name = "dernier_ordre", nullable = false)
     private Integer dernierOrdre = 0;
-    @Column(name = "statut", nullable = false, length = 30)
     private String statut = "FERMEE";
-    @Column(name = "fermeture_manuelle", nullable = false)
     private Boolean fermetureManuelle = false;
 
     public FileAttente() {}

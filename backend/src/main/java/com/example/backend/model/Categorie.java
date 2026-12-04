@@ -1,21 +1,13 @@
 package com.example.backend.model;
 
-import jakarta.persistence.*;
-
-@Entity
-@Table(name = "categorie")
 public class Categorie {
-    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "id_categorie")
+
     private Integer idCategorie;
 
-    @Column(name = "nom", nullable = false, unique = true, length = 100)
     private String nom;
 
-    @Column(name = "description", columnDefinition = "TEXT")
     private String description;
 
-    @Column(name = "icone", length = 255)
     private String icone;
 
     public Categorie() {}

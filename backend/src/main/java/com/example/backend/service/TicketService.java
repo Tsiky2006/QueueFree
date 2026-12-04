@@ -10,11 +10,11 @@ import com.example.backend.repository.FileAttenteRepository;
 import com.example.backend.repository.HistoriqueRepository;
 import com.example.backend.repository.ServiceRepository;
 import com.example.backend.repository.TicketRepository;
+import com.example.backend.repository.TicketActifExistantException;
 import com.example.backend.repository.UtilisateurRepository;
 import com.example.backend.security.UserPrincipal;
 import com.example.backend.web.ApiException;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
@@ -131,6 +131,7 @@ public class TicketService {
         int ordre = (file.getDernierOrdre() == null ? 0 : file.getDernierOrdre()) + 1;
         file.setDernierNumero(numero);
         file.setDernierOrdre(ordre);
+        fileAttenteRepository.save(file);
 
         Ticket ticket = new Ticket();
         ticket.setNumero(numero(service.getPrefixeTicket(), numero));
@@ -147,8 +148,10 @@ public class TicketService {
         ticket.setOrigine(mobile ? Statuts.ORIGINE_MOBILE : Statuts.ORIGINE_SUR_PLACE);
 
         try {
-            ticket = ticketRepository.saveAndFlush(ticket);
-        } catch (DataIntegrityViolationException ex) {
+            ticket = mobile
+                    ? ticketRepository.saveMobileTicket(ticket)
+                    : ticketRepository.save(ticket);
+        } catch (TicketActifExistantException ex) {
             throw ApiException.conflict("Impossible de creer le ticket : conflit de numero ou ticket actif existant");
         }
 
@@ -214,6 +217,7 @@ public class TicketService {
         ticket.setOrdrePassage(ordre);
         ticket.setNombreReports(1);
         ticket.setHeureReport(now);
+        fileAttenteRepository.save(file);
         historique(ticket, principal.getId(),
                 Statuts.TICKET_EN_ATTENTE, Statuts.TICKET_EN_ATTENTE, "REPORT", now);
         notificationService.rearmProximity(ticket.getIdTicket());
@@ -297,6 +301,7 @@ public class TicketService {
         } else {
             file.setStatut(Statuts.FILE_CLOTURE_EN_COURS);
         }
+        fileAttenteRepository.save(file);
         return estimationService.fileInfo(file, now);
     }
 
@@ -488,6 +493,7 @@ public class TicketService {
         if (!actifs) {
             file.setStatut(Statuts.FILE_FERMEE);
             file.setHeureFermeture(now);
+            fileAttenteRepository.save(file);
         }
     }
 
@@ -515,6 +521,7 @@ public class TicketService {
         historique.setNouveauStatut(nouveau);
         historique.setAction(action);
         historique.setDateAction(now);
+        ticketRepository.save(ticket);
         historiqueRepository.save(historique);
     }
 

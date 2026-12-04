@@ -3,40 +3,34 @@ package com.example.backend.service;
 import com.example.backend.dto.TicketDtos;
 import com.example.backend.model.Notification;
 import com.example.backend.model.Ticket;
+import com.example.backend.model.Utilisateur;
+import com.example.backend.repository.FirestoreAccess;
 import com.example.backend.repository.NotificationRepository;
 import com.example.backend.web.ApiException;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import javax.sql.DataSource;
-import java.sql.Connection;
-import java.sql.SQLException;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 @Service
 public class NotificationService {
     private final NotificationRepository notificationRepository;
     private final ExpoPushService expoPushService;
-    private final JdbcTemplate jdbcTemplate;
+    private final FirestoreAccess firestore;
     private final Clock clock;
-    private final boolean postgres;
 
     public NotificationService(
             NotificationRepository notificationRepository,
             ExpoPushService expoPushService,
-            JdbcTemplate jdbcTemplate,
-            DataSource dataSource,
+            FirestoreAccess firestore,
             Clock clock) {
         this.notificationRepository = notificationRepository;
         this.expoPushService = expoPushService;
-        this.jdbcTemplate = jdbcTemplate;
+        this.firestore = firestore;
         this.clock = clock;
-        this.postgres = isPostgres(dataSource);
     }
 
     public boolean notifyClient(
@@ -44,40 +38,29 @@ public class NotificationService {
         if (ticket == null || ticket.getClient() == null) {
             return false;
         }
-        Integer idClient = ticket.getClient().getIdUtilisateur();
-        int inserted = postgres
-                ? jdbcTemplate.update("""
-                        INSERT INTO notification (id_utilisateur, id_ticket, titre, message, type, date_creation, est_lue)
-                        VALUES (?, ?, ?, ?, ?, ?, FALSE)
-                        ON CONFLICT (id_ticket, type) DO NOTHING
-                        """, idClient, ticket.getIdTicket(), titre, message, type, OffsetDateTime.now(clock))
-                : jdbcTemplate.update("""
-                        INSERT INTO notification (id_utilisateur, id_ticket, titre, message, type, date_creation, est_lue)
-                        SELECT ?, ?, ?, ?, ?, ?, FALSE
-                        WHERE NOT EXISTS (
-                            SELECT 1 FROM notification WHERE id_ticket = ? AND type = ?
-                        )
-                        """, idClient, ticket.getIdTicket(), titre, message, type,
-                        OffsetDateTime.now(clock), ticket.getIdTicket(), type);
-        if (inserted > 0) {
-            expoPushService.sendToUser(idClient, titre, message, data);
+        Notification notification = new Notification();
+        notification.setUtilisateur(ticket.getClient());
+        notification.setTicket(ticket);
+        notification.setTitre(titre);
+        notification.setMessage(message);
+        notification.setType(type);
+        notification.setDateCreation(OffsetDateTime.now(clock));
+        notification.setEstLue(false);
+        if (firestore.isInTransaction()) {
+            firestore.afterCommit(() -> persistAndNotify(
+                    notification, ticket.getClient(), titre, message, data));
             return true;
         }
-        return false;
-    }
-
-    private static boolean isPostgres(DataSource dataSource) {
-        try (Connection connection = dataSource.getConnection()) {
-            String product = connection.getMetaData().getDatabaseProductName();
-            return product != null && product.toLowerCase(Locale.ROOT).contains("postgres");
-        } catch (SQLException ex) {
-            return false;
-        }
+        return persistAndNotify(notification, ticket.getClient(), titre, message, data);
     }
 
     public void rearmProximity(Integer idTicket) {
-        jdbcTemplate.update("DELETE FROM notification WHERE id_ticket = ? AND type = ?",
-                idTicket, Statuts.NOTIF_PROXIMITE);
+        if (firestore.isInTransaction()) {
+            firestore.afterCommit(() -> notificationRepository.deleteByTicketAndType(
+                    idTicket, Statuts.NOTIF_PROXIMITE));
+        } else {
+            notificationRepository.deleteByTicketAndType(idTicket, Statuts.NOTIF_PROXIMITE);
+        }
     }
 
     @Transactional(readOnly = true)
@@ -107,5 +90,18 @@ public class NotificationService {
                 notification.getDateCreation(),
                 notification.getEstLue()
         );
+    }
+
+    private boolean persistAndNotify(
+            Notification notification,
+            Utilisateur client,
+            String titre,
+            String message,
+            Map<String, Object> data) {
+        if (!notificationRepository.saveIfAbsent(notification)) {
+            return false;
+        }
+        expoPushService.sendToUser(client.getIdUtilisateur(), titre, message, data);
+        return true;
     }
 }
